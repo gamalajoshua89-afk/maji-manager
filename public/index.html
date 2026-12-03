@@ -41,9 +41,8 @@ body.role-admin .quick-grid .admin-only{display:block!important}
       <div id="loginError" class="error"></div>
     </form>
     <div class="notice">
-      <b>Admin:</b> <b>1234</b><br>
-      <b>Mtazamaji (view only):</b> <b>view</b><br>
       <span class="server-badge">☁ Data kwenye Server</span>
+      Ingia kwa kutumia nenosiri ulilopewa na msimamizi.
     </div>
   </div>
 </div>
@@ -199,7 +198,7 @@ body.role-admin .quick-grid .admin-only{display:block!important}
           <div class="panel"><div class="panel-head"><h3>Nakala ya taarifa</h3></div>
             <div class="panel-body">
               <p class="muted" style="font-size:13px;line-height:1.6">Pakua nakala ya data kutoka server. Unaweza pia kurejesha nakala (Admin pekee).</p>
-              <button class="secondary full" onclick="exportData()">↓ Pakua nakala (JSON)</button>
+              <button class="secondary full admin-only" onclick="exportData()">↓ Pakua nakala (JSON)</button>
               <div class="field"><label>Rejesha nakala</label><input id="importFile" type="file" accept=".json,application/json"></div>
               <button class="ghost full admin-only" onclick="importData()">Pakia na kurejesha</button>
               <div class="notice">Data zinahifadhiwa kwenye <b>server</b> (faili data.json). Kila mtu anayeingia anaona data zile zile.</div>

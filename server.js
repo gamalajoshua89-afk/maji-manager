@@ -342,6 +342,7 @@ async function handleAPI(req, res, pathname, method) {
 
     // Export
     if (pathname === '/api/export' && method === 'GET') {
+      if (session.role !== 'admin') return sendJSON(res, 403, { error: 'Admin pekee ndiye anayeruhusiwa kupakua nakala.' });
       const data = loadData();
       const payload = JSON.stringify({
         residents: data.residents,
