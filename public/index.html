@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mfumo wa Usimamizi wa Malipo ya Maji (Server)</title>
+<style>
+:root{--navy:#10243a;--blue:#1769aa;--cyan:#18a6b7;--bg:#f3f6fa;--text:#1c2b3a;--muted:#718096;--line:#e5ebf1;--white:#fff;--green:#16845b;--red:#c34242;--orange:#bd7816;--shadow:0 8px 28px rgba(25,48,74,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text)}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;font-weight:650}.hidden{display:none!important}
+.admin-only{display:none!important}
+body.role-admin .admin-only{display:inline-flex!important}
+body.role-admin button.admin-only.full,body.role-admin .admin-only.full{display:block!important}
+body.role-admin .page-head .admin-only{display:inline-block!important}
+body.role-admin .quick-grid .admin-only{display:block!important}
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#10243a,#1769aa 65%,#18a6b7)}
+.login-card{width:min(420px,100%);background:#fff;border-radius:18px;padding:34px;box-shadow:0 20px 60px #071a2c55}.brand-mark{width:54px;height:54px;border-radius:16px;background:#e6f5f8;color:#087f91;display:grid;place-items:center;font-size:27px;margin-bottom:18px}.login-card h1{font-size:22px;margin:0 0 7px}.login-card p{color:var(--muted);margin:0 0 25px;font-size:14px}
+.field{display:flex;flex-direction:column;gap:7px;margin:13px 0}.field label{font-size:13px;font-weight:700;color:#435365}.field input,.field select,.toolbar input,.toolbar select{border:1px solid #d8e1ea;border-radius:9px;padding:11px 12px;background:#fff;outline:none;width:100%}.field input:focus,.field select:focus,.toolbar input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1769aa18}
+.primary{background:var(--blue);color:#fff}.primary:hover{background:#10588f}.secondary{background:#eaf1f7;color:#25435e}.danger{background:#fff0f0;color:var(--red)}.ghost{background:transparent;color:#4d6174;border:1px solid var(--line)}.full{width:100%}
+.error{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+.layout{display:flex;min-height:100vh}.sidebar{width:250px;background:var(--navy);color:#dce8f3;padding:24px 16px;display:flex;flex-direction:column;flex-shrink:0}.side-brand{display:flex;align-items:center;gap:12px;padding:4px 9px 27px}.side-icon{width:42px;height:42px;border-radius:13px;background:#1c7991;display:grid;place-items:center;font-size:22px}.side-brand strong{display:block;font-size:14px}.side-brand small{color:#9fb4c8;font-size:11px}.nav-label{font-size:10px;letter-spacing:1.3px;color:#829ab0;padding:10px 12px}.nav button{width:100%;text-align:left;color:#c9d7e5;background:transparent;padding:12px;border-radius:9px;margin:2px 0;font-size:13px;display:flex;gap:12px;align-items:center}.nav button:hover,.nav button.active{background:#1d3b57;color:#fff}.nav .ico{width:18px;text-align:center;font-size:16px}.side-bottom{margin-top:auto;border-top:1px solid #29435c;padding-top:16px}.side-bottom button{width:100%;text-align:left;background:transparent;color:#c9d7e5;padding:11px}
+.main{flex:1;min-width:0}.topbar{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;gap:15px}.topbar h2{font-size:18px;margin:0}.top-meta{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}.year-select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:700;color:var(--blue)}.avatar{width:36px;height:36px;border-radius:50%;background:#e7f1fa;color:var(--blue);display:grid;place-items:center;font-weight:800}
+.content{padding:28px 30px;max-width:1500px;margin:auto}.page-head{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}.page-head h1{font-size:22px;margin:0 0 5px}.page-head p{margin:0;color:var(--muted);font-size:13px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:22px}.stat{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px;box-shadow:var(--shadow)}.stat-top{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.stat-icon{width:34px;height:34px;border-radius:10px;background:#eaf4fb;display:grid;place-items:center;font-size:17px}.stat strong{display:block;font-size:25px;margin:14px 0 4px}.stat small{color:var(--muted);font-size:11px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}.panel-head{padding:17px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-head h3{margin:0;font-size:15px}.panel-body{padding:19px 20px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.toolbar input{max-width:290px}.toolbar select{width:auto;min-width:130px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:13px 17px;border-bottom:1px solid #edf1f5;font-size:13px}th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#718096;background:#fafbfd}tbody tr:hover{background:#fbfdff}tbody tr:last-child td{border-bottom:0}.muted{color:var(--muted)}.badge{display:inline-block;border-radius:20px;padding:5px 9px;font-size:11px;font-weight:750}.paid{background:#e8f7f0;color:#16845b}.unpaid{background:#fff1e7;color:#b76a16}.partial{background:#fff8e6;color:#9a6b00}.actions{display:flex;gap:6px}.actions button{padding:7px 9px;font-size:11px}.empty{text-align:center;padding:35px;color:var(--muted);font-size:13px}
+.grid-two{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.month-bars{display:grid;gap:12px}.bar-row{display:grid;grid-template-columns:90px 1fr 100px;align-items:center;gap:10px;font-size:12px}.bar-track{height:9px;background:#edf2f6;border-radius:10px;overflow:hidden}.bar-fill{height:100%;background:linear-gradient(90deg,#1769aa,#18a6b7);border-radius:10px}.quick-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.quick-grid button{padding:15px;text-align:left;background:#f5f9fc;border:1px solid var(--line);color:#24425d}.quick-grid button span{display:block;font-size:20px;margin-bottom:8px}.quick-grid button small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
+.modal-backdrop{position:fixed;inset:0;background:#0c1c2c77;display:grid;place-items:center;padding:18px;z-index:20}.modal{background:#fff;border-radius:15px;width:min(520px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 70px #0003}.modal-head{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.modal-head h3{margin:0;font-size:17px}.modal-body{padding:20px 22px}.modal-foot{padding:15px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:9px}.close{background:transparent;color:#64748b;font-size:22px;padding:0 5px}.notice{padding:12px 14px;background:#eef7fb;border:1px solid #d9edf4;color:#31576b;border-radius:9px;font-size:12px;line-height:1.5;margin:12px 0}.summary-line{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}.summary-line:last-child{border:0}.toast{position:fixed;bottom:22px;right:22px;background:#173b55;color:white;padding:13px 18px;border-radius:10px;box-shadow:var(--shadow);z-index:40;font-size:13px}
+.server-badge{display:inline-flex;align-items:center;gap:6px;background:#e8f7f0;color:#16845b;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px}
+@media(max-width:950px){.sidebar{width:215px}.stats{grid-template-columns:repeat(2,1fr)}.grid-two{grid-template-columns:1fr}}
+@media(max-width:650px){.layout{display:block}.sidebar{width:100%;padding:12px}.side-brand{padding:4px 8px 12px}.nav{display:flex;overflow-x:auto;gap:4px}.nav-label,.side-bottom{display:none}.nav button{white-space:nowrap;width:auto;padding:10px}.nav button .ico{display:none}.topbar{height:60px;padding:0 15px}.top-meta .date-label{display:none}.content{padding:18px 14px}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:21px}.page-head{align-items:flex-start;flex-direction:column}.panel-head,.panel-body{padding:14px}.bar-row{grid-template-columns:75px 1fr 75px}.top-meta{gap:7px}}
+@media print{.sidebar,.topbar,.no-print,button{display:none!important}.content{padding:0}.panel,.stat{box-shadow:none;break-inside:avoid}body{background:#fff}}
+</style>
+</head>
+<body>
+<div id="loginScreen" class="login-wrap">
+  <div class="login-card">
+    <div class="brand-mark">💧</div>
+    <h1>Usimamizi wa Malipo ya Maji</h1>
+    <p>Toleo la <b>Server</b> — data zinahifadhiwa kwenye server, si browser.</p>
+    <form id="loginForm">
+      <div class="field"><label for="loginPassword">Password</label><input id="loginPassword" type="password" placeholder="Ingiza password (Admin au Mtazamaji)" autocomplete="current-password" required></div>
+      <button class="primary full" type="submit">Ingia kwenye mfumo</button>
+      <div id="loginError" class="error"></div>
+    </form>
+    <div class="notice">
+      <b>Admin:</b> <b>1234</b><br>
+      <b>Mtazamaji (view only):</b> <b>view</b><br>
+      <span class="server-badge">☁ Data kwenye Server</span>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="layout hidden">
+  <aside class="sidebar">
+    <div class="side-brand"><div class="side-icon">💧</div><div><strong>MAJI MANAGER</strong><small>Server edition</small></div></div>
+    <div class="nav-label">MENU KUU</div>
+    <nav class="nav" id="nav">
+      <button class="active" data-page="dashboard"><span class="ico">▦</span>Dashboard</button>
+      <button data-page="residents"><span class="ico">♙</span>Wakazi</button>
+      <button data-page="payments"><span class="ico">↗</span>Rekodi za malipo</button>
+      <button data-page="unpaid"><span class="ico">◷</span>Wasiolipa</button>
+      <button data-page="reports"><span class="ico">▤</span>Ripoti</button>
+      <button data-page="settings"><span class="ico">⚙</span>Mipangilio</button>
+    </nav>
+    <div class="side-bottom"><button id="logoutBtn">↪ &nbsp; Toka kwenye mfumo</button></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <h2 id="topTitle">Dashboard</h2>
+      <div class="top-meta">
+        <span class="server-badge no-print">☁ Server</span>
+        <span class="date-label" id="todayLabel"></span>
+        <label for="activeYear">Mwaka:</label>
+        <select id="activeYear" class="year-select"></select>
+        <span id="roleBadge" class="badge paid" style="display:none">Admin</span>
+        <div class="avatar" id="userAvatar">A</div>
+      </div>
+    </header>
+    <div class="content">
+      <!-- DASHBOARD -->
+      <section id="page-dashboard" class="page">
+        <div class="page-head">
+          <div><h1>Karibu kwenye mfumo</h1><p>Muhtasari wa malipo ya maji kwa mwaka <b id="dashYear">—</b>. Data zinahifadhiwa kwenye server.</p></div>
+          <button class="primary no-print admin-only" onclick="openPaymentModal()">+ Rekodi malipo</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-top">Jumla ya wakazi <span class="stat-icon">♙</span></div><strong id="statResidents">0</strong><small>Wakazi waliosajiliwa</small></div>
+          <div class="stat"><div class="stat-top">Wamelipa mwezi huu <span class="stat-icon">✓</span></div><strong id="statPaid">0</strong><small id="paidSub">Mwezi huu</small></div>
+          <div class="stat"><div class="stat-top">Hawajakamilisha <span class="stat-icon">◷</span></div><strong id="statUnpaid">0</strong><small>Wasiolipa / sehemu</small></div>
+          <div class="stat"><div class="stat-top">Makusanyo ya mwaka <span class="stat-icon">TSh</span></div><strong id="statTotal">0</strong><small>Jumla ya malipo</small></div>
+        </div>
+        <div class="grid-two">
+          <div class="panel"><div class="panel-head"><h3>Makusanyo kwa mwezi</h3><span class="muted" id="chartYear">—</span></div>
+            <div class="panel-body"><div id="monthChart" class="month-bars"></div></div>
+          </div>
+          <div class="panel"><div class="panel-head"><h3>Vitendo vya haraka</h3></div>
+            <div class="panel-body"><div class="quick-grid">
+              <button class="admin-only" onclick="openResidentModal()"><span>♙</span>Ongeza mkazi<small>Sajili mkazi mpya</small></button>
+              <button class="admin-only" onclick="openPaymentModal()"><span>＋</span>Rekodi malipo<small>Ingiza malipo ya mwezi</small></button>
+              <button onclick="showPage('unpaid')"><span>◷</span>Angalia wasiolipa<small>Fuatilia madeni</small></button>
+              <button onclick="showPage('reports')"><span>▤</span>Ripoti ya mwaka<small>Angalia makusanyo</small></button>
+            </div></div>
+          </div>
+        </div>
+        <div class="panel"><div class="panel-head"><h3>Malipo ya hivi karibuni</h3><button class="ghost no-print" onclick="showPage('payments')">Tazama yote</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Mkazi</th><th>Mwezi</th><th>Mwaka</th><th>Kiasi</th></tr></thead><tbody id="recentPayments"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- RESIDENTS -->
+      <section id="page-residents" class="page hidden">
+        <div class="page-head">
+          <div><h1>Wakazi</h1><p>Sajili, tafuta, angalia na hariri taarifa za wakazi.</p></div>
+          <button class="primary no-print admin-only" onclick="openResidentModal()">+ Ongeza mkazi</button>
+        </div>
+        <div class="panel"><div class="panel-head"><h3>Orodha ya wakazi</h3>
+          <div class="toolbar"><input id="residentSearch" placeholder="Tafuta jina au simu..."></div>
+        </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>#</th><th>Jina / Simu</th><th>Kiasi kwa mwezi</th><th>Hali ya mwezi</th><th class="no-print">Vitendo</th></tr></thead>
+            <tbody id="residentTable"></tbody>
+          </table><div id="residentEmpty" class="empty hidden">Hakuna mkazi aliyepatikana.</div></div>
+        </div>
+      </section>
+
+      <!-- PAYMENTS -->
+      <section id="page-payments" class="page hidden">
+        <div class="page-head">
+          <div><h1>Rekodi za malipo</h1><p>Angalia, ongeza, sahihisha au futa malipo.</p></div>
+          <button class="primary no-print admin-only" onclick="openPaymentModal()">+ Rekodi malipo</button>
+        </div>
+        <div class="panel"><div class="panel-head"><h3>Historia ya malipo</h3>
+          <div class="toolbar">
+            <input id="paymentSearch" placeholder="Tafuta jina...">
+            <select id="paymentMonthFilter"><option value="">Miezi yote</option></select>
+          </div>
+        </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Mkazi</th><th>Mwezi</th><th>Mwaka</th><th>Kiasi</th><th>Njia</th><th class="no-print">Vitendo</th></tr></thead>
+            <tbody id="paymentTable"></tbody>
+          </table><div id="paymentEmpty" class="empty hidden">Hakuna malipo yaliyorekodiwa.</div></div>
+        </div>
+      </section>
+
+      <!-- UNPAID -->
+      <section id="page-unpaid" class="page hidden">
+        <div class="page-head"><div><h1>Wakazi ambao hawajakamilisha</h1><p>Wasiolipa na waliolipa sehemu — pamoja na baki.</p></div></div>
+        <div class="panel"><div class="panel-head"><h3>Wasiolipa / Sehemu</h3>
+          <div class="toolbar">
+            <select id="unpaidMonth"></select>
+            <button class="secondary no-print" onclick="renderUnpaid()">Angalia</button>
+            <button class="ghost no-print" onclick="window.print()">Chapisha</button>
+          </div>
+        </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>#</th><th>Jina la mkazi</th><th>Inatarajiwa</th><th>Amelipa</th><th>Baki</th><th>Hali</th></tr></thead>
+            <tbody id="unpaidTable"></tbody>
+          </table><div id="unpaidEmpty" class="empty hidden">Wakazi wote wamekamilisha malipo mwezi huu.</div></div>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="page-reports" class="page hidden">
+        <div class="page-head">
+          <div><h1>Ripoti za makusanyo</h1><p>Muhtasari wa mapato kwa kila mwezi na mwaka.</p></div>
+          <button class="secondary no-print" onclick="window.print()">Chapisha ripoti</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-top">Jumla ya mwaka <span class="stat-icon">TSh</span></div><strong id="reportTotal">TSh 0</strong><small>Makusanyo yote</small></div>
+          <div class="stat"><div class="stat-top">Idadi ya miamala <span class="stat-icon">↗</span></div><strong id="reportCount">0</strong><small>Malipo yaliyorekodiwa</small></div>
+          <div class="stat"><div class="stat-top">Wastani kwa mwezi <span class="stat-icon">▤</span></div><strong id="reportAverage">TSh 0</strong><small>Jumla ÷ miezi 12</small></div>
+          <div class="stat"><div class="stat-top">Wakazi <span class="stat-icon">♙</span></div><strong id="reportResidents">0</strong><small>Waliosajiliwa</small></div>
+        </div>
+        <div class="panel"><div class="panel-head"><h3>Ripoti ya mwaka <span id="reportYear">—</span></h3></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Mwezi</th><th>Idadi ya malipo</th><th>Jumla ya makusanyo</th></tr></thead>
+            <tbody id="reportTable"></tbody>
+            <tfoot><tr><th colspan="2">Jumla ya mwaka</th><th id="reportFooter">TSh 0</th></tr></tfoot>
+          </table></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="page-settings" class="page hidden">
+        <div class="page-head"><div><h1>Mipangilio</h1><p>Badilisha password na pakua/rejesha nakala. Data ziko kwenye server.</p></div></div>
+        <div class="grid-two">
+          <div class="panel"><div class="panel-head"><h3>Badilisha password</h3></div>
+            <div class="panel-body">
+              <form id="passwordForm">
+                <div class="field"><label>Password ya Admin ya sasa</label><input id="oldPassword" type="password" required></div>
+                <div class="field"><label>Password mpya ya Admin</label><input id="newPassword" type="password" required minlength="4"></div>
+                <div class="field"><label>Rudia password mpya</label><input id="repeatPassword" type="password" required minlength="4"></div>
+                <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+                <div class="field"><label>Password ya Mtazamaji (view only)</label><input id="viewerPasswordInput" type="password" minlength="3" placeholder="Acha tupu kuondoa ufikiaji"></div>
+                <p class="muted" style="font-size:12px;margin:0 0 12px">Mtazamaji anaona tu — hawezi kuhariri.</p>
+                <button class="primary" type="submit">Hifadhi mabadiliko</button>
+                <div id="passwordError" class="error"></div>
+              </form>
+            </div>
+          </div>
+          <div class="panel"><div class="panel-head"><h3>Nakala ya taarifa</h3></div>
+            <div class="panel-body">
+              <p class="muted" style="font-size:13px;line-height:1.6">Pakua nakala ya data kutoka server. Unaweza pia kurejesha nakala (Admin pekee).</p>
+              <button class="secondary full" onclick="exportData()">↓ Pakua nakala (JSON)</button>
+              <div class="field"><label>Rejesha nakala</label><input id="importFile" type="file" accept=".json,application/json"></div>
+              <button class="ghost full admin-only" onclick="importData()">Pakia na kurejesha</button>
+              <div class="notice">Data zinahifadhiwa kwenye <b>server</b> (faili data.json). Kila mtu anayeingia anaona data zile zile.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div id="modalRoot"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const MONTHS = ['Januari','Februari','Machi','Aprili','Mei','Juni','Julai','Agosti','Septemba','Oktoba','Novemba','Desemba'];
+const METHODS = ['Cash','M-Pesa','Benki','Nyingine'];
+const API = ''; // same origin
+let token = localStorage.getItem('maji_token') || '';
+let state = { residents: [], payments: [], year: new Date().getFullYear(), role: null };
+let page = 'dashboard';
+
+const $ = id => document.getElementById(id);
+const money = n => 'TSh ' + Number(n||0).toLocaleString('en-TZ',{minimumFractionDigits:2,maximumFractionDigits:2});
+const compact = n => Number(n||0).toLocaleString('en-TZ',{maximumFractionDigits:0});
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isAdmin = () => state.role === 'admin';
+const currentMonth = () => new Date().getMonth() + 1;
+
+function paymentFor(name, year, month) {
+  return state.payments.find(p => p.name === name && Number(p.year) === Number(year) && Number(p.month) === Number(month));
+}
+function statusOf(resident, year, month) {
+  const p = paymentFor(resident.name, year, month);
+  if (!p) return { cls: 'unpaid', text: 'Hajalipa', paid: 0, balance: Number(resident.fee) };
+  const paid = Number(p.amount), fee = Number(resident.fee);
+  if (paid >= fee) return { cls: 'paid', text: 'Amelipa', paid, balance: 0 };
+  return { cls: 'partial', text: 'Sehemu', paid, balance: Math.max(0, fee - paid) };
+}
+function totalForYear() {
+  return state.payments.filter(p => Number(p.year) === Number(state.year)).reduce((s,p) => s + Number(p.amount), 0);
+}
+
+async function api(method, path, body) {
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json' }
+  };
+  if (token) opts.headers.Authorization = 'Bearer ' + token;
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    logout(true);
+    throw new Error(data.error || 'Unauthorized');
+  }
+  if (!res.ok) throw new Error(data.error || 'Hitilafu ya server');
+  return data;
+}
+
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').classList.remove('hidden');
+  setTimeout(() => $('toast').classList.add('hidden'), 2800);
+}
+
+function updateRoleUI() {
+  document.body.classList.remove('role-admin', 'role-viewer');
+  const badge = $('roleBadge'), av = $('userAvatar');
+  if (state.role === 'admin') {
+    document.body.classList.add('role-admin');
+    badge.textContent = 'Admin'; badge.className = 'badge paid'; badge.style.display = '';
+    av.textContent = 'A';
+  } else if (state.role === 'viewer') {
+    document.body.classList.add('role-viewer');
+    badge.textContent = 'Mtazamaji'; badge.className = 'badge unpaid'; badge.style.display = '';
+    av.textContent = 'M';
+  } else {
+    badge.style.display = 'none'; av.textContent = '?';
+  }
+  const settingsBtn = document.querySelector('#nav button[data-page="settings"]');
+  if (settingsBtn) settingsBtn.style.display = isAdmin() ? '' : 'none';
+}
+
+async function loadAll() {
+  const data = await api('GET', '/api/data');
+  state.residents = data.residents || [];
+  state.payments = data.payments || [];
+  state.year = data.year || new Date().getFullYear();
+  state.role = data.role;
+  fillYears();
+  $('activeYear').value = state.year;
+  updateRoleUI();
+  renderAll();
+}
+
+function fillYears() {
+  const now = new Date().getFullYear();
+  const years = new Set([now, state.year, ...state.payments.map(p => Number(p.year))]);
+  $('activeYear').innerHTML = [...years].sort((a,b) => b-a).map(y => `<option value="${y}">${y}</option>`).join('');
+}
+function fillMonths() {
+  const opts = MONTHS.map((m,i) => `<option value="${i+1}">${m}</option>`).join('');
+  $('unpaidMonth').innerHTML = opts;
+  $('unpaidMonth').value = currentMonth();
+  $('paymentMonthFilter').innerHTML = '<option value="">Miezi yote</option>' + opts;
+}
+
+function showPage(name) {
+  page = name;
+  document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+  $('page-' + name).classList.remove('hidden');
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  const titles = { dashboard:'Dashboard', residents:'Wakazi', payments:'Rekodi za malipo', unpaid:'Wasiolipa', reports:'Ripoti', settings:'Mipangilio' };
+  $('topTitle').textContent = titles[name] || name;
+  if (name === 'settings') $('viewerPasswordInput').value = '';
+  renderAll();
+}
+
+function renderAll() {
+  $('dashYear').textContent = state.year;
+  $('chartYear').textContent = state.year;
+  renderDashboard();
+  renderResidents();
+  renderPayments();
+  renderUnpaid();
+  renderReports();
+}
+
+function renderDashboard() {
+  const m = currentMonth();
+  const fullyPaid = state.residents.filter(r => statusOf(r, state.year, m).cls === 'paid').length;
+  $('statResidents').textContent = state.residents.length;
+  $('statPaid').textContent = fullyPaid;
+  $('statUnpaid').textContent = Math.max(0, state.residents.length - fullyPaid);
+  $('paidSub').textContent = 'Mwezi wa ' + MONTHS[m-1];
+  $('statTotal').textContent = compact(totalForYear());
+  const sums = MONTHS.map((_, i) => state.payments.filter(p => Number(p.year) === state.year && Number(p.month) === i+1).reduce((s,p) => s + Number(p.amount), 0));
+  const max = Math.max(1, ...sums);
+  $('monthChart').innerHTML = sums.map((v,i) =>
+    `<div class="bar-row"><span>${MONTHS[i].slice(0,3)}</span><div class="bar-track"><div class="bar-fill" style="width:${v/max*100}%"></div></div><b>${compact(v)}</b></div>`
+  ).join('');
+  const recent = [...state.payments].sort((a,b) => b.year - a.year || b.month - a.month).slice(0, 6);
+  $('recentPayments').innerHTML = recent.length
+    ? recent.map(p => `<tr><td>${esc(p.name)}</td><td>${MONTHS[p.month-1]}</td><td>${p.year}</td><td>${money(p.amount)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">Bado hakuna malipo.</td></tr>';
+}
+
+function renderResidents() {
+  const q = ($('residentSearch')?.value || '').toLowerCase();
+  const rows = state.residents.filter(r => r.name.toLowerCase().includes(q) || (r.phone||'').includes(q));
+  const actions = (name) => {
+    if (!isAdmin()) return `<td class="no-print"><div class="actions"><button class="secondary" onclick="viewResident('${encodeURIComponent(name)}')">Taarifa</button></div></td>`;
+    return `<td class="no-print"><div class="actions">
+      <button class="secondary" onclick="viewResident('${encodeURIComponent(name)}')">Taarifa</button>
+      <button class="ghost" onclick="editResident('${encodeURIComponent(name)}')">Hariri</button>
+      <button class="danger" onclick="deleteResident('${encodeURIComponent(name)}')">Futa</button>
+    </div></td>`;
+  };
+  $('residentTable').innerHTML = rows.map((r,i) => {
+    const st = statusOf(r, state.year, currentMonth());
+    return `<tr><td>${i+1}</td><td><b>${esc(r.name)}</b>${r.phone?`<br><small class="muted">${esc(r.phone)}</small>`:''}</td><td>${money(r.fee)}</td><td><span class="badge ${st.cls}">${st.text}</span></td>${actions(r.name)}</tr>`;
+  }).join('');
+  $('residentEmpty').classList.toggle('hidden', rows.length > 0);
+}
+
+function renderPayments() {
+  const q = ($('paymentSearch')?.value || '').toLowerCase();
+  const mf = $('paymentMonthFilter')?.value || '';
+  const rows = state.payments
+    .filter(p => p.name.toLowerCase().includes(q) && Number(p.year) === state.year && (!mf || Number(p.month) === Number(mf)))
+    .sort((a,b) => b.month - a.month || a.name.localeCompare(b.name));
+  const actions = (p) => {
+    if (!isAdmin()) return '<td class="no-print"></td>';
+    return `<td class="no-print"><div class="actions">
+      <button class="ghost" onclick="editPayment('${encodeURIComponent(p.name)}',${p.year},${p.month})">Sahihisha</button>
+      <button class="danger" onclick="deletePayment('${encodeURIComponent(p.name)}',${p.year},${p.month})">Futa</button>
+    </div></td>`;
+  };
+  $('paymentTable').innerHTML = rows.map(p =>
+    `<tr><td><b>${esc(p.name)}</b></td><td>${MONTHS[p.month-1]}</td><td>${p.year}</td><td>${money(p.amount)}</td><td>${esc(p.method||'Cash')}</td>${actions(p)}</tr>`
+  ).join('');
+  $('paymentEmpty').classList.toggle('hidden', rows.length > 0);
+}
+
+function renderUnpaid() {
+  const m = Number($('unpaidMonth').value || currentMonth());
+  const rows = state.residents.map(r => ({ ...r, st: statusOf(r, state.year, m) })).filter(r => r.st.cls !== 'paid');
+  $('unpaidTable').innerHTML = rows.map((r,i) => `<tr>
+    <td>${i+1}</td>
+    <td><b>${esc(r.name)}</b>${r.phone?`<br><small class="muted">${esc(r.phone)}</small>`:''}</td>
+    <td>${money(r.fee)}</td>
+    <td>${money(r.st.paid)}</td>
+    <td><b>${money(r.st.balance)}</b></td>
+    <td><span class="badge ${r.st.cls}">${r.st.text}</span></td>
+  </tr>`).join('');
+  $('unpaidEmpty').classList.toggle('hidden', rows.length > 0);
+}
+
+function renderReports() {
+  const pays = state.payments.filter(p => Number(p.year) === state.year);
+  const total = pays.reduce((s,p) => s + Number(p.amount), 0);
+  $('reportTotal').textContent = money(total);
+  $('reportCount').textContent = pays.length;
+  $('reportAverage').textContent = money(total / 12);
+  $('reportResidents').textContent = state.residents.length;
+  $('reportYear').textContent = state.year;
+  let all = 0;
+  $('reportTable').innerHTML = MONTHS.map((m,i) => {
+    const list = pays.filter(p => Number(p.month) === i+1);
+    const sum = list.reduce((s,p) => s + Number(p.amount), 0);
+    all += sum;
+    return `<tr><td>${m}</td><td>${list.length}</td><td>${money(sum)}</td></tr>`;
+  }).join('');
+  $('reportFooter').textContent = money(all);
+}
+
+// ---------- Modals ----------
+function modal(title, body, foot) {
+  $('modalRoot').innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal">
+    <div class="modal-head"><h3>${title}</h3><button class="close" onclick="closeModal()">×</button></div>
+    <div class="modal-body">${body}</div>
+    <div class="modal-foot">${foot || '<button class="ghost" onclick="closeModal()">Funga</button>'}</div>
+  </div></div>`;
+  $('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeModal(); });
+}
+function closeModal() { $('modalRoot').innerHTML = ''; }
+
+function openResidentModal(name = '') {
+  if (!isAdmin()) { toast('Admin pekee anaweza kuhariri.'); return; }
+  const old = name ? state.residents.find(r => r.name === name) : null;
+  modal(old ? 'Hariri taarifa za mkazi' : 'Sajili mkazi mpya', `
+    <form id="residentForm">
+      <div class="field"><label>Jina la mkazi</label><input id="rName" value="${esc(old?.name||'')}" required maxlength="100" placeholder="Mfano: Juma Hassan"></div>
+      <div class="field"><label>Namba ya simu</label><input id="rPhone" value="${esc(old?.phone||'')}" maxlength="20" placeholder="Mfano: 0712 345 678"></div>
+      <div class="field"><label>Kiasi cha maji kwa mwezi (TSh)</label><input id="rFee" type="number" min="0" step="0.01" value="${old ? old.fee : ''}" required placeholder="10000"></div>
+      <div id="residentError" class="error"></div>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Ghairi</button>
+     <button class="primary" onclick="saveResident('${encodeURIComponent(name)}')">Hifadhi</button>`
+  );
+}
+
+async function saveResident(encoded) {
+  if (!isAdmin()) return;
+  const oldName = decodeURIComponent(encoded);
+  const name = $('rName').value.trim();
+  const phone = ($('rPhone')?.value || '').trim();
+  const fee = Number($('rFee').value);
+  try {
+    if (oldName) {
+      const data = await api('PUT', '/api/residents/' + encodeURIComponent(oldName), { name, phone, fee });
+      state.residents = data.residents;
+      if (data.payments) state.payments = data.payments;
+    } else {
+      const data = await api('POST', '/api/residents', { name, phone, fee });
+      state.residents = data.residents;
+    }
+    closeModal(); renderAll(); toast('Taarifa zimehifadhiwa kwenye server.');
+  } catch (e) {
+    $('residentError').textContent = e.message;
+  }
+}
+
+function openPaymentModal(edit = null) {
+  if (!isAdmin()) { toast('Admin pekee anaweza kurekodi malipo.'); return; }
+  const p = edit ? state.payments.find(x => x.name === edit.name && x.year === edit.year && x.month === edit.month) : null;
+  const residents = state.residents.map(r => `<option value="${esc(r.name)}" ${p?.name===r.name?'selected':''}>${esc(r.name)}</option>`).join('');
+  const methodOpts = METHODS.map(m => `<option value="${m}" ${(p?.method||'Cash')===m?'selected':''}>${m}</option>`).join('');
+  modal(p ? 'Sahihisha malipo' : 'Rekodi malipo', `
+    <form id="paymentForm">
+      <div class="field"><label>Mkazi</label><select id="pName" required>${residents}</select></div>
+      <div class="field"><label>Mwaka</label><input id="pYear" type="number" min="2000" max="2100" value="${p?.year ?? state.year}" required></div>
+      <div class="field"><label>Mwezi</label><select id="pMonth">${MONTHS.map((m,i)=>`<option value="${i+1}" ${(p?.month??currentMonth())===i+1?'selected':''}>${m}</option>`).join('')}</select></div>
+      <div class="field"><label>Kiasi kilicholipwa (TSh)</label><input id="pAmount" type="number" min="0" step="0.01" value="${p?.amount??''}" required></div>
+      <div class="field"><label>Njia ya malipo</label><select id="pMethod">${methodOpts}</select></div>
+      <div class="field"><label>Kumbukumbu / Note</label><input id="pNote" value="${esc(p?.note||'')}" maxlength="120" placeholder="Mfano: M-Pesa TXN..."></div>
+      <div id="paymentError" class="error"></div>
+    </form>
+    ${!state.residents.length ? '<div class="notice">Hujaongeza mkazi bado.</div>' : ''}`,
+    `<button class="ghost" onclick="closeModal()">Ghairi</button>
+     <button class="primary" ${!state.residents.length?'disabled':''} onclick="savePayment(${p?'true':'false'},${p?JSON.stringify(p.name):'null'},${p?.year??0},${p?.month??0})">Hifadhi</button>`
+  );
+}
+
+async function savePayment(isEdit, oldName, oldYear, oldMonth) {
+  if (!isAdmin()) return;
+  const body = {
+    name: $('pName').value,
+    year: Number($('pYear').value),
+    month: Number($('pMonth').value),
+    amount: Number($('pAmount').value),
+    method: $('pMethod')?.value || 'Cash',
+    note: ($('pNote')?.value || '').trim()
+  };
+  try {
+    let data;
+    if (isEdit) {
+      data = await api('PUT', '/api/payments', { ...body, oldName, oldYear, oldMonth });
+    } else {
+      data = await api('POST', '/api/payments', body);
+    }
+    state.payments = data.payments;
+    fillYears();
+    $('activeYear').value = state.year;
+    closeModal(); renderAll(); toast('Malipo yamehifadhiwa kwenye server.');
+  } catch (e) {
+    $('paymentError').textContent = e.message;
+  }
+}
+
+function editResident(enc) { openResidentModal(decodeURIComponent(enc)); }
+async function deleteResident(enc) {
+  if (!isAdmin()) return;
+  const name = decodeURIComponent(enc);
+  if (!confirm(`Futa mkazi ${name}? Malipo yake yote yatafutwa pia.`)) return;
+  try {
+    const data = await api('DELETE', '/api/residents/' + encodeURIComponent(name));
+    state.residents = data.residents;
+    state.payments = data.payments;
+    renderAll(); toast('Mkazi amefutwa kwenye server.');
+  } catch (e) { toast(e.message); }
+}
+
+function viewResident(enc) {
+  const name = decodeURIComponent(enc);
+  const r = state.residents.find(x => x.name === name);
+  if (!r) return;
+  const ps = state.payments.filter(p => p.name === name).sort((a,b) => b.year - a.year || b.month - a.month);
+  const sum = ps.reduce((s,p) => s + Number(p.amount), 0);
+  const rows = ps.length
+    ? ps.map(p => `<tr><td>${MONTHS[p.month-1]} ${p.year}</td><td>${money(p.amount)}</td><td>${esc(p.method||'Cash')}</td><td>${esc(p.note||'—')}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">Hakuna malipo.</td></tr>';
+  const foot = isAdmin()
+    ? `<button class="ghost" onclick="closeModal()">Funga</button><button class="primary" onclick="closeModal();editResident('${encodeURIComponent(name)}')">Hariri</button>`
+    : `<button class="ghost" onclick="closeModal()">Funga</button>`;
+  modal('Taarifa za mkazi', `
+    <div class="summary-line"><span>Jina</span><b>${esc(r.name)}</b></div>
+    <div class="summary-line"><span>Simu</span><b>${esc(r.phone||'—')}</b></div>
+    <div class="summary-line"><span>Kiasi cha mwezi</span><b>${money(r.fee)}</b></div>
+    <div class="summary-line"><span>Jumla ya malipo</span><b>${money(sum)}</b></div>
+    <h4 style="margin:22px 0 8px">Historia</h4>
+    <div class="table-wrap"><table><thead><tr><th>Mwezi</th><th>Kiasi</th><th>Njia</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div>
+  `, foot);
+}
+
+function editPayment(enc, year, month) {
+  openPaymentModal({ name: decodeURIComponent(enc), year, month });
+}
+async function deletePayment(enc, year, month) {
+  if (!isAdmin()) return;
+  const name = decodeURIComponent(enc);
+  if (!confirm(`Futa malipo ya ${name} - ${MONTHS[month-1]} ${year}?`)) return;
+  try {
+    const data = await api('DELETE', '/api/payments', { name, year, month });
+    state.payments = data.payments;
+    renderAll(); toast('Malipo yamefutwa kwenye server.');
+  } catch (e) { toast(e.message); }
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  if (!isAdmin()) return;
+  const oldPassword = $('oldPassword').value;
+  const newPassword = $('newPassword').value;
+  const r = $('repeatPassword').value;
+  const viewerPassword = ($('viewerPasswordInput')?.value || '').trim();
+  if (newPassword !== r) {
+    $('passwordError').textContent = 'Password mpya hazifanani.';
+    return;
+  }
+  try {
+    await api('PUT', '/api/settings/passwords', { oldPassword, newPassword, viewerPassword });
+    $('passwordForm').reset();
+    $('passwordError').textContent = '';
+    toast('Password zimehifadhiwa kwenye server.');
+  } catch (err) {
+    $('passwordError').textContent = err.message;
+  }
+}
+
+async function exportData() {
+  try {
+    const res = await fetch(API + '/api/export', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error('Imeshindikana');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'nakala_malipo_maji_' + state.year + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Nakala imepakuliwa.');
+  } catch (e) { toast(e.message); }
+}
+
+async function importData() {
+  if (!isAdmin()) { toast('Admin pekee.'); return; }
+  const f = $('importFile').files[0];
+  if (!f) { toast('Chagua faili kwanza.'); return; }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const d = JSON.parse(reader.result);
+      if (!confirm('Kurejesha nakala kutabadilisha data zilizopo kwenye server. Una uhakika?')) return;
+      const data = await api('POST', '/api/import', d);
+      state.residents = data.residents;
+      state.payments = data.payments;
+      if (data.year) state.year = data.year;
+      fillYears();
+      $('activeYear').value = state.year;
+      renderAll();
+      toast('Nakala imerejeshwa kwenye server.');
+    } catch (e) { toast(e.message || 'Faili si sahihi.'); }
+  };
+  reader.readAsText(f);
+}
+
+function logout(silent) {
+  if (token) api('POST', '/api/logout').catch(() => {});
+  token = '';
+  localStorage.removeItem('maji_token');
+  state.role = null;
+  $('app').classList.add('hidden');
+  $('loginScreen').classList.remove('hidden');
+  $('loginPassword').value = '';
+  if (!silent) toast('Umetoka.');
+}
+
+async function tryRestoreSession() {
+  if (!token) return false;
+  try {
+    await loadAll();
+    $('loginScreen').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    return true;
+  } catch {
+    token = '';
+    localStorage.removeItem('maji_token');
+    return false;
+  }
+}
+
+function init() {
+  $('todayLabel').textContent = new Date().toLocaleDateString('sw-TZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  fillMonths();
+
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('loginError').textContent = '';
+    try {
+      const data = await api('POST', '/api/login', { password: $('loginPassword').value });
+      token = data.token;
+      localStorage.setItem('maji_token', token);
+      state.role = data.role;
+      state.year = data.year;
+      await loadAll();
+      $('loginScreen').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      $('loginPassword').value = '';
+    } catch (err) {
+      $('loginError').textContent = err.message || 'Password si sahihi.';
+    }
+  });
+
+  $('nav').addEventListener('click', e => {
+    const b = e.target.closest('button[data-page]');
+    if (b) showPage(b.dataset.page);
+  });
+  $('activeYear').addEventListener('change', async e => {
+    if (!isAdmin()) {
+      // viewer can switch view year locally
+      state.year = Number(e.target.value);
+      renderAll();
+      return;
+    }
+    try {
+      await api('PUT', '/api/year', { year: Number(e.target.value) });
+      state.year = Number(e.target.value);
+      renderAll();
+    } catch (err) { toast(err.message); }
+  });
+  $('residentSearch').addEventListener('input', renderResidents);
+  $('paymentSearch').addEventListener('input', renderPayments);
+  $('paymentMonthFilter').addEventListener('change', renderPayments);
+  $('unpaidMonth').addEventListener('change', renderUnpaid);
+  $('passwordForm').addEventListener('submit', changePassword);
+  $('logoutBtn').addEventListener('click', () => logout(false));
+
+  tryRestoreSession();
+}
+
+window.openResidentModal = openResidentModal;
+window.openPaymentModal = openPaymentModal;
+window.showPage = showPage;
+window.closeModal = closeModal;
+window.saveResident = saveResident;
+window.savePayment = savePayment;
+window.editResident = editResident;
+window.deleteResident = deleteResident;
+window.viewResident = viewResident;
+window.editPayment = editPayment;
+window.deletePayment = deletePayment;
+window.exportData = exportData;
+window.importData = importData;
+window.renderUnpaid = renderUnpaid;
+
+init();
+</script>
+</body>
+</html>

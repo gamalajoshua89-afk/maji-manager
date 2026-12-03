@@ -1,0 +1,12 @@
+{
+  "name": "maji-manager-server",
+  "version": "1.0.0",
+  "description": "Mfumo wa Usimamizi wa Malipo ya Maji - Server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
