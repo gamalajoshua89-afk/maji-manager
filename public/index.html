@@ -56,6 +56,7 @@ body.role-admin .quick-grid .admin-only{display:block!important}
       <button data-page="payments"><span class="ico">↗</span>Rekodi za malipo</button>
       <button data-page="unpaid"><span class="ico">◷</span>Wasiolipa</button>
       <button data-page="reports"><span class="ico">▤</span>Ripoti</button>
+      <button data-page="chat" id="chatNav" style="display:none"><span class="ico">💬</span>Chat ya Wakazi <span id="chatBadge" class="badge unpaid" style="display:none;margin-left:auto">0</span></button>
       <button data-page="settings"><span class="ico">⚙</span>Mipangilio</button>
     </nav>
     <div class="side-bottom"><button id="logoutBtn">↪ &nbsp; Toka kwenye mfumo</button></div>
@@ -176,6 +177,22 @@ body.role-admin .quick-grid .admin-only{display:block!important}
         </div>
       </section>
 
+      <!-- RESIDENT CHAT -->
+      <section id="page-chat" class="page hidden">
+        <div class="page-head"><div><h1>Chat ya Wakazi</h1><p>Jadiliana na wakazi wenzako. Tumia @ ku-tag mkazi na kumtumia arifa.</p></div><span class="badge paid" id="chatIdentityLabel">—</span></div>
+        <div class="panel">
+          <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center"><h3>Mazungumzo</h3><button class="ghost" type="button" onclick="chooseChatIdentity()">Badili jina</button></div>
+          <div class="panel-body">
+            <div id="chatMessages" style="height: min(55vh,520px);min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:5px 2px"></div>
+            <form id="chatForm" style="border-top:1px solid var(--line);padding-top:14px;margin-top:12px">
+              <div style="position:relative"><textarea id="chatInput" rows="3" maxlength="1000" placeholder="Andika ujumbe... Tumia @ kutag mkazi" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;resize:vertical"></textarea><div id="mentionSuggestions" class="panel hidden" style="position:absolute;bottom:100%;left:0;z-index:5;max-height:180px;overflow:auto;min-width:220px;box-shadow:var(--shadow)"></div></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px"><small class="muted">Ujumbe unaonekana kwa wakazi wote.</small><button class="primary" type="submit">Tuma ujumbe</button></div>
+              <div id="chatError" class="error"></div>
+            </form>
+          </div>
+        </div>
+      </section>
+
       <!-- SETTINGS -->
       <section id="page-settings" class="page hidden">
         <div class="page-head"><div><h1>Mipangilio</h1><p>Badilisha password na pakua/rejesha nakala. Data ziko kwenye server.</p></div></div>
@@ -218,6 +235,10 @@ const API = ''; // same origin
 let token = ''; // token in memory only; login is required on every fresh page load
 let state = { residents: [], payments: [], year: new Date().getFullYear(), role: null };
 let page = 'dashboard';
+let chatName = '';
+let chatLastId = 0;
+let mentionUnread = 0;
+let chatPollHandle = null;
 
 const $ = id => document.getElementById(id);
 const money = n => 'TSh ' + Number(n||0).toLocaleString('en-TZ',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -277,6 +298,8 @@ function updateRoleUI() {
   } else {
     badge.style.display = 'none'; av.textContent = '?';
   }
+  const chatBtn = $('chatNav');
+  if (chatBtn) chatBtn.style.display = state.role === 'viewer' ? '' : 'none';
   const settingsBtn = document.querySelector('#nav button[data-page="settings"]');
   if (settingsBtn) settingsBtn.style.display = isAdmin() ? '' : 'none';
 }
@@ -310,10 +333,11 @@ function showPage(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
   $('page-' + name).classList.remove('hidden');
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
-  const titles = { dashboard:'Dashboard', residents:'Wakazi', payments:'Rekodi za malipo', unpaid:'Wasiolipa', reports:'Ripoti', settings:'Mipangilio' };
+  const titles = { dashboard:'Dashboard', residents:'Wakazi', payments:'Rekodi za malipo', unpaid:'Wasiolipa', reports:'Ripoti', settings:'Mipangilio', chat:'Chat ya Wakazi' };
   $('topTitle').textContent = titles[name] || name;
   if (name === 'settings') $('viewerPasswordInput').value = '';
   renderAll();
+  if (name === 'chat') { mentionUnread = 0; $('chatBadge').style.display = 'none'; loadChatMessages(); }
 }
 
 function renderAll() {
@@ -618,6 +642,7 @@ async function importData() {
 function logout(silent) {
   if (token) api('POST', '/api/logout').catch(() => {});
   token = '';
+  chatName = '';
   state.role = null;
   $('app').classList.add('hidden');
   $('loginScreen').classList.remove('hidden');
@@ -638,6 +663,79 @@ async function tryRestoreSession() {
   }
 }
 
+function chooseChatIdentity(force = false) {
+  if (state.role !== 'viewer') return Promise.resolve();
+  const opts = state.residents.map(r => `<option value="${esc(r.name)}">${esc(r.name)}</option>`).join('');
+  return new Promise(resolve => {
+    modal('Chagua jina lako', `<p class="muted">Tumia jina lako lililosajiliwa kwenye mfumo kabla ya kuanza kuchat.</p><div class="field"><label>Jina la mkazi</label><select id="chatNameSelect"><option value="">-- Chagua jina --</option>${opts}</select></div><div id="identityError" class="error"></div>`, `<button class="primary" id="identityContinue">Endelea</button>`);
+    $('identityContinue').onclick = async () => {
+      const name = $('chatNameSelect').value;
+      if (!name) { $('identityError').textContent = 'Tafadhali chagua jina lako.'; return; }
+      try {
+        await api('POST', '/api/chat/identity', { name });
+        chatName = name; window.chatNoticeSince = Date.now() * 1000; $('chatIdentityLabel').textContent = name; closeModal(); resolve();
+        if (!force) showPage('chat');
+      } catch (e) { $('identityError').textContent = e.message; }
+    };
+  });
+}
+
+async function loadChatMessages() {
+  if (state.role !== 'viewer' || !chatName) return;
+  try {
+    const d = await api('GET', '/api/chat');
+    const box = $('chatMessages');
+    const wasBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    box.innerHTML = (d.messages || []).map(m => `<div style="align-self:${m.name === chatName ? 'flex-end' : 'flex-start'};max-width:85%;background:${m.name === chatName ? '#e8f4fb' : '#f3f6fa'};border:1px solid var(--line);border-radius:12px;padding:10px 13px"><b style="font-size:12px;color:var(--blue)">${esc(m.name)}</b><div style="white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0">${formatChatMessage(m.message)}</div><small class="muted">${new Date(m.createdAt).toLocaleString('sw-TZ')}</small></div>`).join('') || '<p class="muted" style="text-align:center;margin:auto">Bado hakuna ujumbe. Anza mazungumzo!</p>';
+    if (wasBottom || !chatLastId) box.scrollTop = box.scrollHeight;
+    chatLastId = d.lastId || chatLastId;
+  } catch (e) { if (e.message) $('chatError').textContent = e.message; }
+}
+function formatChatMessage(msg) {
+  let out = esc(msg);
+  state.residents.forEach(r => { const needle = '@' + esc(r.name); out = out.split(needle).join('<b style="color:#1769aa">' + needle + '</b>'); });
+  return out;
+}
+async function sendChatMessage(e) {
+  e.preventDefault(); const input = $('chatInput'), message = input.value.trim();
+  if (!message) return;
+  $('chatError').textContent = '';
+  try { await api('POST', '/api/chat', { message }); input.value = ''; $('mentionSuggestions').classList.add('hidden'); await loadChatMessages(); }
+  catch (err) { $('chatError').textContent = err.message; }
+}
+function updateMentionSuggestions() {
+  const input = $('chatInput'), box = $('mentionSuggestions');
+  const before = input.value.slice(0, input.selectionStart), match = before.match(/@([^@\s]*)$/);
+  if (!match) { box.classList.add('hidden'); return; }
+  const q = match[1].toLocaleLowerCase();
+  const matches = state.residents.filter(r => r.name !== chatName && r.name.toLocaleLowerCase().includes(q)).slice(0,8);
+  if (!matches.length) { box.classList.add('hidden'); return; }
+  box.innerHTML = matches.map(r => `<button type="button" class="ghost full" style="display:block;text-align:left;margin:2px" data-mention="${esc(r.name)}">${esc(r.name)}</button>`).join('');
+  box.classList.remove('hidden');
+  box.querySelectorAll('[data-mention]').forEach(b => b.onclick = () => {
+    const start = input.value.slice(0, input.selectionStart).replace(/@([^@\s]*)$/, '@' + b.dataset.mention + ' ');
+    input.value = start + input.value.slice(input.selectionStart); input.focus(); box.classList.add('hidden');
+  });
+}
+async function checkChatNotifications() {
+  if (state.role !== 'viewer' || !chatName) return;
+  try {
+    const d = await api('GET', '/api/chat/notifications?since=' + (window.chatNoticeSince || 0));
+    const items = d.notifications || [];
+    if (items.length) {
+      window.chatNoticeSince = Math.max(...items.map(x => x.id));
+      mentionUnread += items.length;
+      $('chatBadge').textContent = mentionUnread > 99 ? '99+' : mentionUnread;
+      $('chatBadge').style.display = '';
+      toast('Umetag-iwa kwenye Chat na ' + items[items.length - 1].name + '.');
+    }
+  } catch (_) {}
+}
+function startChatPolling() {
+  if (chatPollHandle) clearInterval(chatPollHandle);
+  chatPollHandle = setInterval(() => { if (page === 'chat') loadChatMessages(); checkChatNotifications(); }, 5000);
+}
+
 function init() {
   $('todayLabel').textContent = new Date().toLocaleDateString('sw-TZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   fillMonths();
@@ -654,6 +752,7 @@ function init() {
       $('loginScreen').classList.add('hidden');
       $('app').classList.remove('hidden');
       $('loginPassword').value = '';
+      if (state.role === 'viewer') await chooseChatIdentity(true);
     } catch (err) {
       $('loginError').textContent = err.message || 'Password si sahihi.';
     }
@@ -682,6 +781,9 @@ function init() {
   $('unpaidMonth').addEventListener('change', renderUnpaid);
   $('passwordForm').addEventListener('submit', changePassword);
   $('logoutBtn').addEventListener('click', () => logout(false));
+  $('chatForm').addEventListener('submit', sendChatMessage);
+  $('chatInput').addEventListener('input', updateMentionSuggestions);
+  startChatPolling();
 
   // Do not restore a previous session: require password on each fresh page load.
 }

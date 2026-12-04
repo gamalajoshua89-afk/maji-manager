@@ -1,10 +1,19 @@
 # Mfumo wa Usimamizi wa Malipo ya Maji — Server Edition
 
-Data zinahifadhiwa kwenye **server** (`data.json`).
+Data zinahifadhiwa kwenye **server** (`data.json`). Chat ya wakazi, ujumbe na tag pia huhifadhiwa humo.
 
 ## Password za mwanzo
 - **Admin:** `1234`
 - **Mtazamaji:** `view`
+
+## Chat ya wakazi
+- Ingia kwa password ya Mtazamaji iliyowekwa na Admin.
+- Chagua jina lako kwenye orodha ya wakazi.
+- Andika ujumbe; tumia `@` kisha chagua jina la kum-tag.
+- Arifa ya tag huonekana ndani ya mfumo wakati mkazi yupo mtandaoni.
+- Ujumbe huhifadhiwa kwenye `data.json` na huonekana kwa watumiaji wote.
+
+**Muhimu:** kwa kuwa wakazi wanatumia password moja na kuchagua jina, mfumo hauwezi kuthibitisha kuwa aliyechagua jina ndiye mwenyewe. Mtu mwenye password hiyo anaweza kujifanya mkazi mwingine.
 
 ## Kuendesha local
 ```bash

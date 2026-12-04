@@ -26,6 +26,7 @@ function defaultData() {
   return {
     residents: [],
     payments: [],
+    chatMessages: [],
     password: '1234',
     viewerPassword: 'view',
     year: new Date().getFullYear()
@@ -42,6 +43,7 @@ function loadData() {
     const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     if (!Array.isArray(d.residents)) d.residents = [];
     if (!Array.isArray(d.payments)) d.payments = [];
+    if (!Array.isArray(d.chatMessages)) d.chatMessages = [];
     if (!d.password) d.password = '1234';
     if (d.viewerPassword === undefined) d.viewerPassword = 'view';
     if (!d.year) d.year = new Date().getFullYear();
@@ -61,6 +63,7 @@ function saveData(data) {
   const toSave = {
     residents: data.residents,
     payments: data.payments,
+    chatMessages: data.chatMessages || [],
     password: data.password,
     viewerPassword: data.viewerPassword,
     year: data.year
@@ -170,7 +173,7 @@ async function handleAPI(req, res, pathname, method) {
       else if (data.viewerPassword && body.password === data.viewerPassword) role = 'viewer';
       else return sendJSON(res, 401, { error: 'Password si sahihi.' });
       const token = makeToken();
-      sessions.set(token, { role, created: Date.now() });
+      sessions.set(token, { role, created: Date.now(), residentName: null });
       return sendJSON(res, 200, { token, role, year: data.year });
     }
 
@@ -183,6 +186,46 @@ async function handleAPI(req, res, pathname, method) {
       const token = h.replace(/^Bearer\s+/i, '').trim();
       sessions.delete(token);
       return sendJSON(res, 200, { ok: true });
+    }
+
+    // CHAT: viewers use the shared viewer password, then select a resident name.
+    if (pathname === '/api/chat/identity' && method === 'POST') {
+      if (session.role !== 'viewer') return sendJSON(res, 403, { error: 'Chat ya wakazi inapatikana kwa Mtazamaji.' });
+      const body = await readBody(req);
+      const name = String(body.name || '').trim();
+      const data = loadData();
+      const resident = data.residents.find(r => r.name === name);
+      if (!resident) return sendJSON(res, 400, { error: 'Chagua jina lililopo kwenye orodha ya wakazi.' });
+      session.residentName = resident.name;
+      return sendJSON(res, 200, { ok: true, name: resident.name });
+    }
+
+    if (pathname === '/api/chat' && (method === 'GET' || method === 'POST')) {
+      if (session.role !== 'viewer' || !session.residentName) return sendJSON(res, 403, { error: 'Chagua jina lako kabla ya kutumia Chat.' });
+      const data = loadData();
+      data.chatMessages = data.chatMessages || [];
+      if (method === 'GET') {
+        const after = Number(new URL(req.url, `http://${req.headers.host}`).searchParams.get('after') || 0);
+        return sendJSON(res, 200, { messages: data.chatMessages.filter(m => m.id > after).slice(-200), lastId: data.chatMessages.length ? data.chatMessages[data.chatMessages.length - 1].id : 0 });
+      }
+      const body = await readBody(req);
+      const message = String(body.message || '').trim();
+      if (!message || message.length > 1000) return sendJSON(res, 400, { error: 'Ujumbe uwe na herufi 1 hadi 1000.' });
+      const names = data.residents.map(r => r.name).filter(n => n !== session.residentName);
+      const mentions = names.filter(n => message.toLocaleLowerCase().includes('@' + n.toLocaleLowerCase()));
+      const item = { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), name: session.residentName, message, mentions, createdAt: new Date().toISOString() };
+      data.chatMessages.push(item);
+      if (data.chatMessages.length > 5000) data.chatMessages = data.chatMessages.slice(-5000);
+      saveData(data);
+      return sendJSON(res, 201, { message: item });
+    }
+
+    if (pathname === '/api/chat/notifications' && method === 'GET') {
+      if (session.role !== 'viewer' || !session.residentName) return sendJSON(res, 403, { error: 'Chagua jina lako kwanza.' });
+      const data = loadData();
+      const since = Number(new URL(req.url, `http://${req.headers.host}`).searchParams.get('since') || 0);
+      const items = (data.chatMessages || []).filter(m => m.id > since && Array.isArray(m.mentions) && m.mentions.includes(session.residentName));
+      return sendJSON(res, 200, { notifications: items });
     }
 
     if (pathname === '/api/me' && method === 'GET') {
