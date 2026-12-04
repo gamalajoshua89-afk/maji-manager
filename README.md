@@ -72,3 +72,16 @@ maji-server-v2/
   data.json          (inatengenezwa automatic)
   README.md
 ```
+
+## Kuingia kwa Email na Password
+
+Mfumo sasa unatumia akaunti binafsi kwa kila mtumiaji:
+
+- **Admin wa mwanzo:** `admin@majimanager.local`
+- **Password ya mwanzo:** `1234` (badilisha mara tu baada ya kuingia kupitia Mipangilio).
+- **Wakazi:** Admin anapaswa kufungua sehemu ya Wakazi, kuongeza au kuhariri mkazi, kuweka email yake na password ya angalau herufi 6. Mkazi ataingia kwa email na password hiyo.
+- Kila mkazi anaingia moja kwa moja kwenye akaunti yake; jina lake la chat linatokana na akaunti hiyo, kwa hiyo hahitaji kuchagua jina baada ya kuingia.
+- Admin anaweza kubadilisha email ya mkazi au kuweka password mpya kwa kuhariri taarifa za mkazi. Acha sehemu ya password tupu ili kuendelea kutumia password ya zamani.
+- Password zinahifadhiwa zikiwa zimefanyiwa hashing kwenye server; hazirudishwi kwenye orodha ya wakazi.
+
+**Muhimu kwa mfumo uliokuwa tayari unatumika:** taarifa za zamani za wakazi zinaendelea kuwepo, lakini kila mkazi lazima apewe email na password na Admin kabla hajaweza kuingia. Akaunti ya zamani ya Admin huhamishiwa moja kwa moja kwenye email ya mwanzo hapo juu, kwa kutumia password ya Admin iliyokuwepo kabla ya sasisho (kwa usakinishaji mpya ni `1234`).

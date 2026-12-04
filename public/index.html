@@ -36,7 +36,8 @@ body.role-admin .quick-grid .admin-only{display:block!important}
     <h1>Usimamizi wa Malipo ya Maji</h1>
     <p>Toleo la <b>Server</b> — data zinahifadhiwa kwenye server, si browser.</p>
     <form id="loginForm">
-      <div class="field"><label for="loginPassword">Password</label><input id="loginPassword" type="password" placeholder="Ingiza password (Admin au Mtazamaji)" autocomplete="current-password" required></div>
+      <div class="field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" placeholder="mfano@email.com" autocomplete="username" required></div>
+      <div class="field"><label for="loginPassword">Password</label><input id="loginPassword" type="password" placeholder="Ingiza password yako" autocomplete="current-password" required></div>
       <button class="primary full" type="submit">Ingia kwenye mfumo</button>
       <div id="loginError" class="error"></div>
     </form>
@@ -114,7 +115,7 @@ body.role-admin .quick-grid .admin-only{display:block!important}
           <div class="toolbar"><input id="residentSearch" placeholder="Tafuta jina au simu..."></div>
         </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>#</th><th>Jina / Simu</th><th>Kiasi kwa mwezi</th><th>Hali ya mwezi</th><th class="no-print">Vitendo</th></tr></thead>
+            <thead><tr><th>#</th><th>Jina / Simu</th><th>Email</th><th>Kiasi kwa mwezi</th><th>Hali ya mwezi</th><th class="no-print">Vitendo</th></tr></thead>
             <tbody id="residentTable"></tbody>
           </table><div id="residentEmpty" class="empty hidden">Hakuna mkazi aliyepatikana.</div></div>
         </div>
@@ -181,7 +182,7 @@ body.role-admin .quick-grid .admin-only{display:block!important}
       <section id="page-chat" class="page hidden">
         <div class="page-head"><div><h1>Chat ya Wakazi</h1><p>Jadiliana na wakazi wenzako. Tumia @ ku-tag mkazi na kumtumia arifa.</p></div><span class="badge paid" id="chatIdentityLabel">—</span></div>
         <div class="panel">
-          <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center"><h3>Mazungumzo</h3><button class="ghost" type="button" onclick="chooseChatIdentity()">Badili jina</button></div>
+          <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center"><h3>Mazungumzo</h3></div>
           <div class="panel-body">
             <div id="chatMessages" style="height: min(55vh,520px);min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:5px 2px"></div>
             <form id="chatForm" style="border-top:1px solid var(--line);padding-top:14px;margin-top:12px">
@@ -195,17 +196,16 @@ body.role-admin .quick-grid .admin-only{display:block!important}
 
       <!-- SETTINGS -->
       <section id="page-settings" class="page hidden">
-        <div class="page-head"><div><h1>Mipangilio</h1><p>Badilisha password na pakua/rejesha nakala. Data ziko kwenye server.</p></div></div>
+        <div class="page-head"><div><h1>Mipangilio</h1><p>Badilisha email na password ya Admin, pakua/rejesha nakala.</p></div></div>
         <div class="grid-two">
-          <div class="panel"><div class="panel-head"><h3>Badilisha password</h3></div>
+          <div class="panel"><div class="panel-head"><h3>Akaunti ya Admin</h3></div>
             <div class="panel-body">
               <form id="passwordForm">
+                <div class="field"><label>Email ya Admin</label><input id="adminEmailInput" type="email" value="admin@majimanager.local" required></div>
                 <div class="field"><label>Password ya Admin ya sasa</label><input id="oldPassword" type="password" required></div>
-                <div class="field"><label>Password mpya ya Admin</label><input id="newPassword" type="password" required minlength="4"></div>
-                <div class="field"><label>Rudia password mpya</label><input id="repeatPassword" type="password" required minlength="4"></div>
-                <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
-                <div class="field"><label>Password ya Mtazamaji (view only)</label><input id="viewerPasswordInput" type="password" minlength="3" placeholder="Acha tupu kuondoa ufikiaji"></div>
-                <p class="muted" style="font-size:12px;margin:0 0 12px">Mtazamaji anaona tu — hawezi kuhariri.</p>
+                <div class="field"><label>Password mpya ya Admin</label><input id="newPassword" type="password" required minlength="6"></div>
+                <div class="field"><label>Rudia password mpya</label><input id="repeatPassword" type="password" required minlength="6"></div>
+                <p class="muted" style="font-size:12px;margin:0 0 12px">Wakazi wanaingia kwa email na password zao binafsi. Admin pekee ndiye anayeweza kubadilisha taarifa zao.</p>
                 <button class="primary" type="submit">Hifadhi mabadiliko</button>
                 <div id="passwordError" class="error"></div>
               </form>
@@ -310,6 +310,7 @@ async function loadAll() {
   state.payments = data.payments || [];
   state.year = data.year || new Date().getFullYear();
   state.role = data.role;
+  if (data.adminEmail && $('adminEmailInput')) $('adminEmailInput').value = data.adminEmail;
   fillYears();
   $('activeYear').value = state.year;
   updateRoleUI();
@@ -335,7 +336,7 @@ function showPage(name) {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.page === name));
   const titles = { dashboard:'Dashboard', residents:'Wakazi', payments:'Rekodi za malipo', unpaid:'Wasiolipa', reports:'Ripoti', settings:'Mipangilio', chat:'Chat ya Wakazi' };
   $('topTitle').textContent = titles[name] || name;
-  if (name === 'settings') $('viewerPasswordInput').value = '';
+
   renderAll();
   if (name === 'chat') { mentionUnread = 0; $('chatBadge').style.display = 'none'; loadChatMessages(); }
 }
@@ -382,7 +383,7 @@ function renderResidents() {
   };
   $('residentTable').innerHTML = rows.map((r,i) => {
     const st = statusOf(r, state.year, currentMonth());
-    return `<tr><td>${i+1}</td><td><b>${esc(r.name)}</b>${r.phone?`<br><small class="muted">${esc(r.phone)}</small>`:''}</td><td>${money(r.fee)}</td><td><span class="badge ${st.cls}">${st.text}</span></td>${actions(r.name)}</tr>`;
+    return `<tr><td>${i+1}</td><td><b>${esc(r.name)}</b>${r.phone?`<br><small class="muted">${esc(r.phone)}</small>`:''}</td><td>${esc(r.email || 'Haijawekwa')}</td><td>${money(r.fee)}</td><td><span class="badge ${st.cls}">${st.text}</span></td>${actions(r.name)}</tr>`;
   }).join('');
   $('residentEmpty').classList.toggle('hidden', rows.length > 0);
 }
@@ -412,6 +413,7 @@ function renderUnpaid() {
   $('unpaidTable').innerHTML = rows.map((r,i) => `<tr>
     <td>${i+1}</td>
     <td><b>${esc(r.name)}</b>${r.phone?`<br><small class="muted">${esc(r.phone)}</small>`:''}</td>
+    <td>${esc(r.email || 'Haijawekwa')}</td>
     <td>${money(r.fee)}</td>
     <td>${money(r.st.paid)}</td>
     <td><b>${money(r.st.balance)}</b></td>
@@ -456,6 +458,8 @@ function openResidentModal(name = '') {
     <form id="residentForm">
       <div class="field"><label>Jina la mkazi</label><input id="rName" value="${esc(old?.name||'')}" required maxlength="100" placeholder="Mfano: Juma Hassan"></div>
       <div class="field"><label>Namba ya simu</label><input id="rPhone" value="${esc(old?.phone||'')}" maxlength="20" placeholder="Mfano: 0712 345 678"></div>
+      <div class="field"><label>Email ya kuingia</label><input id="rEmail" type="email" value="${esc(old?.email||'')}" required placeholder="mkazi@email.com"></div>
+      <div class="field"><label>${old ? 'Password mpya (acha tupu kama hutaki kubadilisha)' : 'Password ya kuingia'}</label><input id="rPassword" type="password" ${old ? '' : 'required'} minlength="6" placeholder="Angalau herufi 6"></div>
       <div class="field"><label>Kiasi cha maji kwa mwezi (TSh)</label><input id="rFee" type="number" min="0" step="0.01" value="${old ? old.fee : ''}" required placeholder="10000"></div>
       <div id="residentError" class="error"></div>
     </form>`,
@@ -470,13 +474,15 @@ async function saveResident(encoded) {
   const name = $('rName').value.trim();
   const phone = ($('rPhone')?.value || '').trim();
   const fee = Number($('rFee').value);
+  const email = $('rEmail').value.trim();
+  const password = $('rPassword').value;
   try {
     if (oldName) {
-      const data = await api('PUT', '/api/residents/' + encodeURIComponent(oldName), { name, phone, fee });
+      const data = await api('PUT', '/api/residents/' + encodeURIComponent(oldName), { name, phone, fee, email, password });
       state.residents = data.residents;
       if (data.payments) state.payments = data.payments;
     } else {
-      const data = await api('POST', '/api/residents', { name, phone, fee });
+      const data = await api('POST', '/api/residents', { name, phone, fee, email, password });
       state.residents = data.residents;
     }
     closeModal(); renderAll(); toast('Taarifa zimehifadhiwa kwenye server.');
@@ -587,16 +593,17 @@ async function changePassword(e) {
   const oldPassword = $('oldPassword').value;
   const newPassword = $('newPassword').value;
   const r = $('repeatPassword').value;
-  const viewerPassword = ($('viewerPasswordInput')?.value || '').trim();
+  const adminEmail = $('adminEmailInput').value.trim();
+  if (newPassword.length < 6) { $('passwordError').textContent = 'Password mpya iwe na angalau herufi 6.'; return; }
   if (newPassword !== r) {
     $('passwordError').textContent = 'Password mpya hazifanani.';
     return;
   }
   try {
-    await api('PUT', '/api/settings/passwords', { oldPassword, newPassword, viewerPassword });
+    await api('PUT', '/api/settings/passwords', { oldPassword, newPassword, adminEmail });
     $('passwordForm').reset();
     $('passwordError').textContent = '';
-    toast('Password zimehifadhiwa kwenye server.');
+    toast('Email na password ya Admin vimebadilishwa.');
   } catch (err) {
     $('passwordError').textContent = err.message;
   }
@@ -647,6 +654,7 @@ function logout(silent) {
   $('app').classList.add('hidden');
   $('loginScreen').classList.remove('hidden');
   $('loginPassword').value = '';
+  $('loginEmail').value = '';
   if (!silent) toast('Umetoka.');
 }
 
@@ -664,7 +672,7 @@ async function tryRestoreSession() {
 }
 
 function chooseChatIdentity(force = false) {
-  if (state.role !== 'viewer') return Promise.resolve();
+  if (state.role !== 'viewer' || chatName) return Promise.resolve();
   const opts = state.residents.map(r => `<option value="${esc(r.name)}">${esc(r.name)}</option>`).join('');
   return new Promise(resolve => {
     modal('Chagua jina lako', `<p class="muted">Tumia jina lako lililosajiliwa kwenye mfumo kabla ya kuanza kuchat.</p><div class="field"><label>Jina la mkazi</label><select id="chatNameSelect"><option value="">-- Chagua jina --</option>${opts}</select></div><div id="identityError" class="error"></div>`, `<button class="primary" id="identityContinue">Endelea</button>`);
@@ -744,17 +752,20 @@ function init() {
     e.preventDefault();
     $('loginError').textContent = '';
     try {
-      const data = await api('POST', '/api/login', { password: $('loginPassword').value });
+      const data = await api('POST', '/api/login', { email: $('loginEmail').value, password: $('loginPassword').value });
       token = data.token;
       state.role = data.role;
       state.year = data.year;
+      chatName = data.residentName || '';
+      if (chatName) { $('chatIdentityLabel').textContent = chatName; window.chatNoticeSince = Date.now() * 1000; }
       await loadAll();
       $('loginScreen').classList.add('hidden');
       $('app').classList.remove('hidden');
       $('loginPassword').value = '';
-      if (state.role === 'viewer') await chooseChatIdentity(true);
+      $('loginEmail').value = '';
+      if (state.role === 'viewer') showPage('chat');
     } catch (err) {
-      $('loginError').textContent = err.message || 'Password si sahihi.';
+      $('loginError').textContent = err.message || 'Email au password si sahihi.';
     }
   });
 

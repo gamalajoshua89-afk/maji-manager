@@ -27,8 +27,8 @@ function defaultData() {
     residents: [],
     payments: [],
     chatMessages: [],
-    password: '1234',
-    viewerPassword: 'view',
+    adminEmail: 'admin@majimanager.local',
+    adminPasswordHash: hashPassword('1234'),
     year: new Date().getFullYear()
   };
 }
@@ -44,8 +44,9 @@ function loadData() {
     if (!Array.isArray(d.residents)) d.residents = [];
     if (!Array.isArray(d.payments)) d.payments = [];
     if (!Array.isArray(d.chatMessages)) d.chatMessages = [];
-    if (!d.password) d.password = '1234';
-    if (d.viewerPassword === undefined) d.viewerPassword = 'view';
+    if (!d.adminEmail) d.adminEmail = 'admin@majimanager.local';
+    if (!d.adminPasswordHash) d.adminPasswordHash = hashPassword(d.password || '1234');
+    d.residents.forEach(r => { if (r.email === undefined) r.email = ''; if (r.passwordHash === undefined) r.passwordHash = ''; });
     if (!d.year) d.year = new Date().getFullYear();
     d.residents.forEach(r => { if (r.phone === undefined) r.phone = ''; });
     d.payments.forEach(p => {
@@ -64,11 +65,26 @@ function saveData(data) {
     residents: data.residents,
     payments: data.payments,
     chatMessages: data.chatMessages || [],
-    password: data.password,
-    viewerPassword: data.viewerPassword,
+    adminEmail: data.adminEmail,
+    adminPasswordHash: data.adminPasswordHash,
     year: data.year
   };
   fs.writeFileSync(DATA_FILE, JSON.stringify(toSave, null, 2), 'utf8');
+}
+
+function normalizeEmail(value) { return String(value || '').trim().toLowerCase(); }
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  return salt + ':' + crypto.scryptSync(String(password), salt, 64).toString('hex');
+}
+function verifyPassword(password, stored) {
+  if (!stored || !String(stored).includes(':')) return false;
+  const [salt, key] = String(stored).split(':');
+  const actual = crypto.scryptSync(String(password), salt, 64);
+  const expected = Buffer.from(key, 'hex');
+  return expected.length === actual.length && crypto.timingSafeEqual(actual, expected);
+}
+function publicResidents(residents) {
+  return residents.map(({ passwordHash, ...r }) => r);
 }
 
 // ---------- Sessions ----------
@@ -168,13 +184,18 @@ async function handleAPI(req, res, pathname, method) {
     if (pathname === '/api/login' && method === 'POST') {
       const body = await readBody(req);
       const data = loadData();
-      let role = null;
-      if (body.password === data.password) role = 'admin';
-      else if (data.viewerPassword && body.password === data.viewerPassword) role = 'viewer';
-      else return sendJSON(res, 401, { error: 'Password si sahihi.' });
+      const email = normalizeEmail(body.email);
+      const password = String(body.password || '');
+      let role = null, residentName = null;
+      if (email && email === normalizeEmail(data.adminEmail) && verifyPassword(password, data.adminPasswordHash)) role = 'admin';
+      else {
+        const resident = data.residents.find(r => normalizeEmail(r.email) === email && verifyPassword(password, r.passwordHash));
+        if (resident) { role = 'viewer'; residentName = resident.name; }
+      }
+      if (!role) return sendJSON(res, 401, { error: 'Email au password si sahihi.' });
       const token = makeToken();
-      sessions.set(token, { role, created: Date.now(), residentName: null });
-      return sendJSON(res, 200, { token, role, year: data.year });
+      sessions.set(token, { role, created: Date.now(), residentName, email });
+      return sendJSON(res, 200, { token, role, residentName, year: data.year });
     }
 
     // All other API need auth
@@ -194,7 +215,7 @@ async function handleAPI(req, res, pathname, method) {
       const body = await readBody(req);
       const name = String(body.name || '').trim();
       const data = loadData();
-      const resident = data.residents.find(r => r.name === name);
+      const resident = data.residents.find(r => r.name === name && r.name === session.residentName);
       if (!resident) return sendJSON(res, 400, { error: 'Chagua jina lililopo kwenye orodha ya wakazi.' });
       session.residentName = resident.name;
       return sendJSON(res, 200, { ok: true, name: resident.name });
@@ -236,10 +257,11 @@ async function handleAPI(req, res, pathname, method) {
     if (pathname === '/api/data' && method === 'GET') {
       const data = loadData();
       return sendJSON(res, 200, {
-        residents: data.residents,
+        residents: publicResidents(data.residents),
         payments: data.payments,
         year: data.year,
-        role: session.role
+        role: session.role,
+        adminEmail: session.role === 'admin' ? data.adminEmail : undefined
       });
     }
 
@@ -263,14 +285,17 @@ async function handleAPI(req, res, pathname, method) {
       const n = String(body.name || '').trim();
       const p = String(body.phone || '').trim();
       const f = Number(body.fee);
-      if (!n || !Number.isFinite(f) || f < 0) return sendJSON(res, 400, { error: 'Jaza jina na kiasi sahihi.' });
+      const email = normalizeEmail(body.email);
+      const password = String(body.password || '');
+      if (!n || !Number.isFinite(f) || f < 0 || !email || !/^\S+@\S+\.\S+$/.test(email) || password.length < 6) return sendJSON(res, 400, { error: 'Jaza jina, kiasi, email sahihi na password yenye angalau herufi 6.' });
       const data = loadData();
       if (data.residents.some(r => r.name.toLowerCase() === n.toLowerCase())) {
         return sendJSON(res, 400, { error: 'Mkazi mwenye jina hilo tayari yupo.' });
       }
-      data.residents.push({ name: n, phone: p, fee: f });
+      if (email === normalizeEmail(data.adminEmail) || data.residents.some(r => normalizeEmail(r.email) === email)) return sendJSON(res, 400, { error: 'Email hiyo tayari inatumika.' });
+      data.residents.push({ name: n, phone: p, fee: f, email, passwordHash: hashPassword(password) });
       saveData(data);
-      return sendJSON(res, 200, { ok: true, residents: data.residents });
+      return sendJSON(res, 200, { ok: true, residents: publicResidents(data.residents) });
     }
 
     if (pathname.startsWith('/api/residents/') && method === 'PUT') {
@@ -280,17 +305,20 @@ async function handleAPI(req, res, pathname, method) {
       const n = String(body.name || '').trim();
       const p = String(body.phone || '').trim();
       const f = Number(body.fee);
-      if (!n || !Number.isFinite(f) || f < 0) return sendJSON(res, 400, { error: 'Jaza jina na kiasi sahihi.' });
+      const email = normalizeEmail(body.email);
+      const password = String(body.password || '');
+      if (!n || !Number.isFinite(f) || f < 0 || !email || !/^\S+@\S+\.\S+$/.test(email) || (password && password.length < 6)) return sendJSON(res, 400, { error: 'Jaza jina, kiasi, email sahihi; password mpya iwe na angalau herufi 6.' });
       const data = loadData();
       const idx = data.residents.findIndex(r => r.name === oldName);
       if (idx < 0) return sendJSON(res, 404, { error: 'Mkazi hajapatikana.' });
       if (data.residents.some(r => r.name.toLowerCase() === n.toLowerCase() && r.name !== oldName)) {
         return sendJSON(res, 400, { error: 'Mkazi mwenye jina hilo tayari yupo.' });
       }
-      data.residents[idx] = { name: n, phone: p, fee: f };
+      if (email === normalizeEmail(data.adminEmail) || data.residents.some((r,i) => i !== idx && normalizeEmail(r.email) === email)) return sendJSON(res, 400, { error: 'Email hiyo tayari inatumika.' });
+      data.residents[idx] = { name: n, phone: p, fee: f, email, passwordHash: password ? hashPassword(password) : (data.residents[idx].passwordHash || '') };
       data.payments.forEach(pay => { if (pay.name === oldName) pay.name = n; });
       saveData(data);
-      return sendJSON(res, 200, { ok: true, residents: data.residents, payments: data.payments });
+      return sendJSON(res, 200, { ok: true, residents: publicResidents(data.residents), payments: data.payments });
     }
 
     if (pathname.startsWith('/api/residents/') && method === 'DELETE') {
@@ -300,7 +328,7 @@ async function handleAPI(req, res, pathname, method) {
       data.residents = data.residents.filter(r => r.name !== name);
       data.payments = data.payments.filter(p => p.name !== name);
       saveData(data);
-      return sendJSON(res, 200, { ok: true, residents: data.residents, payments: data.payments });
+      return sendJSON(res, 200, { ok: true, residents: publicResidents(data.residents), payments: data.payments });
     }
 
     // Payments
@@ -362,32 +390,22 @@ async function handleAPI(req, res, pathname, method) {
       if (session.role !== 'admin') return sendJSON(res, 403, { error: 'Admin pekee.' });
       const body = await readBody(req);
       const data = loadData();
-      if (body.oldPassword !== data.password) {
-        return sendJSON(res, 400, { error: 'Password ya Admin ya sasa si sahihi.' });
-      }
-      if (!body.newPassword || String(body.newPassword).length < 4) {
-        return sendJSON(res, 400, { error: 'Password mpya iwe na angalau herufi 4.' });
-      }
-      const vp = body.viewerPassword === undefined || body.viewerPassword === null
-        ? data.viewerPassword
-        : String(body.viewerPassword).trim();
-      if (vp && vp.length < 3) {
-        return sendJSON(res, 400, { error: 'Password ya mtazamaji iwe na angalau herufi 3 au acha tupu.' });
-      }
-      if (vp && vp === body.newPassword) {
-        return sendJSON(res, 400, { error: 'Password ya mtazamaji isiwe sawa na ya Admin.' });
-      }
-      data.password = String(body.newPassword);
-      data.viewerPassword = vp;
+      if (!verifyPassword(body.oldPassword, data.adminPasswordHash)) return sendJSON(res, 400, { error: 'Password ya Admin ya sasa si sahihi.' });
+      const email = normalizeEmail(body.adminEmail || data.adminEmail);
+      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJSON(res, 400, { error: 'Email ya Admin si sahihi.' });
+      if (data.residents.some(r => normalizeEmail(r.email) === email)) return sendJSON(res, 400, { error: 'Email hiyo inatumiwa na mkazi.' });
+      if (!body.newPassword || String(body.newPassword).length < 6) return sendJSON(res, 400, { error: 'Password mpya iwe na angalau herufi 6.' });
+      data.adminEmail = email;
+      data.adminPasswordHash = hashPassword(body.newPassword);
       saveData(data);
-      return sendJSON(res, 200, { ok: true, hasViewer: !!vp });
+      return sendJSON(res, 200, { ok: true, adminEmail: data.adminEmail });
     }
 
     // Export
     if (pathname === '/api/export' && method === 'GET') {
       const data = loadData();
       const payload = JSON.stringify({
-        residents: data.residents,
+        residents: publicResidents(data.residents),
         payments: data.payments,
         year: data.year
       }, null, 2);
@@ -407,11 +425,12 @@ async function handleAPI(req, res, pathname, method) {
         return sendJSON(res, 400, { error: 'Faili si nakala sahihi.' });
       }
       const data = loadData();
-      data.residents = incoming.residents.map(r => ({
-        name: String(r.name || '').trim(),
-        phone: String(r.phone || ''),
-        fee: Number(r.fee) || 0
-      })).filter(r => r.name);
+      data.residents = incoming.residents.map(r => {
+        const name = String(r.name || '').trim();
+        const previous = data.residents.find(old => old.name === name);
+        return { name, phone: String(r.phone || ''), fee: Number(r.fee) || 0,
+          email: previous?.email || '', passwordHash: previous?.passwordHash || '' };
+      }).filter(r => r.name);
       data.payments = incoming.payments.map(p => ({
         name: String(p.name || ''),
         year: Number(p.year),
@@ -424,7 +443,7 @@ async function handleAPI(req, res, pathname, method) {
       saveData(data);
       return sendJSON(res, 200, {
         ok: true,
-        residents: data.residents,
+        residents: publicResidents(data.residents),
         payments: data.payments,
         year: data.year
       });
@@ -455,8 +474,8 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  MAJI MANAGER — Server Edition');
   console.log('  Port: ' + PORT);
   console.log('========================================');
-  console.log('  Admin:  1234');
-  console.log('  Viewer: view');
+  console.log('  Admin email: admin@majimanager.local');
+  console.log('  Initial password: 1234 (badilisha baada ya kuingia)');
   console.log('  Data:   ' + DATA_FILE);
   console.log('========================================');
   console.log('');
